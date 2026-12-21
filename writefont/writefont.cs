@@ -12,215 +12,215 @@ using MCGalaxy.Util.Imaging;
 using BlockID = System.UInt16;
 
 namespace MCGalaxy.Commands.Building {
-	public sealed class WriteFontPlugin : Plugin {
-		public override string name { get { return "writefont"; } }
-		public override string creator { get { return ""; } }
-		public override string welcome { get { return ""; } }
-		public override string MCGalaxy_Version { get { return "1.9.4.2"; } }
+    public sealed class WriteFontPlugin : Plugin {
+        public override string name { get { return "writefont"; } }
+        public override string creator { get { return ""; } }
+        public override string welcome { get { return ""; } }
+        public override string MCGalaxy_Version { get { return "1.9.4.2"; } }
 
-		public override void Load(bool startup) {
-			Command.Register(new CmdWriteFont());
-			Command.Register(new CmdWriteChat());
-		}
-		public override void Unload(bool shutdown) {
-			Command.Unregister(Command.Find("WriteFont"));
-			Command.Unregister(Command.Find("WriteChat"));
-		}
+        public override void Load(bool startup) {
+            Command.Register(new CmdWriteFont());
+            Command.Register(new CmdWriteChat());
+        }
+        public override void Unload(bool shutdown) {
+            Command.Unregister(Command.Find("WriteFont"));
+            Command.Unregister(Command.Find("WriteChat"));
+        }
 
-	}
+    }
 
-	class CmdWriteFont : DrawCmd {
-		public override string name { get { return "WriteFont"; } }
-		public override LevelPermission defaultRank { get { return LevelPermission.Guest; } }
+    class CmdWriteFont : DrawCmd {
+        public override string name { get { return "WriteFont"; } }
+        public override LevelPermission defaultRank { get { return LevelPermission.Guest; } }
 
-		protected override string SelectionType { get { return "direction"; } }
-		protected override string PlaceMessage { get { return "Place or break two blocks to determine direction."; } }
+        protected override string SelectionType { get { return "direction"; } }
+        protected override string PlaceMessage { get { return "Place or break two blocks to determine direction."; } }
 
-		public override void Use(Player p, string message, CommandData data) {
-			string[] args = message.SplitSpaces(2);
-			if (args.Length < 2) { Help(p); return; }
-			string font = args[0].ToLower();
+        public override void Use(Player p, string message, CommandData data) {
+            string[] args = message.SplitSpaces(2);
+            if (args.Length < 2) { Help(p); return; }
+            string font = args[0].ToLower();
 
-			byte scale = 1, spacing = 1;
-			bool validFont = false;
-			foreach (string fontFile in GetFonts()) { if (fontFile == font) { validFont = true; break; } }
-			if (!validFont) {
-				p.Message("There is no font \"{0}\".", font);
-				MessageFonts(p);
-				return;
-			}
+            byte scale = 1, spacing = 1;
+            bool validFont = false;
+            foreach (string fontFile in GetFonts()) { if (fontFile == font) { validFont = true; break; } }
+            if (!validFont) {
+                p.Message("There is no font \"{0}\".", font);
+                MessageFonts(p);
+                return;
+            }
 
-			if (!Formatter.ValidName(p, font, "file")) return;
-			string path = "extra/fonts/" + font + ".png";
-			if (!File.Exists(path)) { p.Message("&WFont {0} doesn't exist", path); return; }
+            if (!Formatter.ValidName(p, font, "file")) return;
+            string path = "extra/fonts/" + font + ".png";
+            if (!File.Exists(path)) { p.Message("&WFont {0} doesn't exist", path); return; }
 
-			FontWriteDrawOp op = new FontWriteDrawOp();
-			op.Scale = scale; op.Spacing = spacing;
-			op.Path = path; op.Text = args[1];
-			op.Text = Chat.Format(op.Text, p);
-			op.Text = ProfanityFilter.Parse(op.Text);
+            FontWriteDrawOp op = new FontWriteDrawOp();
+            op.Scale = scale; op.Spacing = spacing;
+            op.Path = path; op.Text = args[1];
+            op.Text = Chat.Format(op.Text, p);
+            op.Text = ProfanityFilter.Parse(op.Text);
 
-			// TODO: filthy copy paste
-			DrawArgs dArgs = new DrawArgs();
-			dArgs.Message = message;
-			dArgs.Player = p;
-			dArgs.Op = op;
+            // TODO: filthy copy paste
+            DrawArgs dArgs = new DrawArgs();
+            dArgs.Message = message;
+            dArgs.Player = p;
+            dArgs.Op = op;
 
-			// Validate the brush syntax is correct
-			BrushFactory factory = MakeBrush(dArgs);
-			BrushArgs bArgs = new BrushArgs(p, dArgs.BrushArgs, dArgs.Block);
-			if (!factory.Validate(bArgs)) return;
+            // Validate the brush syntax is correct
+            BrushFactory factory = MakeBrush(dArgs);
+            BrushArgs bArgs = new BrushArgs(p, dArgs.BrushArgs, dArgs.Block);
+            if (!factory.Validate(bArgs)) return;
 
-			p.Message(PlaceMessage);
-			p.MakeSelection(MarksCount, "Selecting " + SelectionType + " for %S" + dArgs.Op.Name, dArgs, DoDraw);
-			// END filthy copy paste
-		}
+            p.Message(PlaceMessage);
+            p.MakeSelection(MarksCount, "Selecting " + SelectionType + " for %S" + dArgs.Op.Name, dArgs, DoDraw);
+            // END filthy copy paste
+        }
 
-		protected override DrawOp GetDrawOp(DrawArgs dArgs) { return null; }
+        protected override DrawOp GetDrawOp(DrawArgs dArgs) { return null; }
 
-		protected override void GetMarks(DrawArgs dArgs, ref Vec3S32[] m) {
-			if (m[0].X != m[1].X || m[0].Z != m[1].Z) return;
-			dArgs.Player.Message("No direction was selected");
-			m = null;
-		}
+        protected override void GetMarks(DrawArgs dArgs, ref Vec3S32[] m) {
+            if (m[0].X != m[1].X || m[0].Z != m[1].Z) return;
+            dArgs.Player.Message("No direction was selected");
+            m = null;
+        }
 
-		protected override void GetBrush(DrawArgs dArgs) { dArgs.BrushArgs = ""; }
+        protected override void GetBrush(DrawArgs dArgs) { dArgs.BrushArgs = ""; }
 
-		public override void Help(Player p) {
-			p.Message("&T/WriteFont [font] [message]");
-			p.Message("&HWrites [message] in blocks. Supports color codes.");
-			MessageFonts(p);
-			p.Message("&HUse &T/WriteChat &Hfor default font shortcut.");
-		}
-		static void MessageFonts(Player p) {
-			List<string> fonts = GetFonts();
-			p.Message("&HAvailable fonts: &b{0}", String.Join("&H, &b", GetFonts()));
-		}
-		static List<string> GetFonts() {
-			const string directory = "extra/fonts/";
-			DirectoryInfo info = new DirectoryInfo(directory);
-			FileInfo[] fontFiles = info.GetFiles();
-			List<string> allFonts = new List<string>(fontFiles.Length);
-			for (int i = 0; i < fontFiles.Length; i++) {
-				allFonts.Add(fontFiles[i].Name.Replace(".png", ""));
-			}
-			allFonts.Sort();
-			return allFonts;
-		}
-	}
+        public override void Help(Player p) {
+            p.Message("&T/WriteFont [font] [message]");
+            p.Message("&HWrites [message] in blocks. Supports color codes.");
+            MessageFonts(p);
+            p.Message("&HUse &T/WriteChat &Hfor default font shortcut.");
+        }
+        static void MessageFonts(Player p) {
+            List<string> fonts = GetFonts();
+            p.Message("&HAvailable fonts: &b{0}", String.Join("&H, &b", GetFonts()));
+        }
+        static List<string> GetFonts() {
+            const string directory = "extra/fonts/";
+            DirectoryInfo info = new DirectoryInfo(directory);
+            FileInfo[] fontFiles = info.GetFiles();
+            List<string> allFonts = new List<string>(fontFiles.Length);
+            for (int i = 0; i < fontFiles.Length; i++) {
+                allFonts.Add(fontFiles[i].Name.Replace(".png", ""));
+            }
+            allFonts.Sort();
+            return allFonts;
+        }
+    }
 
-	sealed class CmdWriteChat : CmdWriteFont {
-		public override string name { get { return "WriteChat"; } }
+    sealed class CmdWriteChat : CmdWriteFont {
+        public override string name { get { return "WriteChat"; } }
 
-		public override void Use(Player p, string message, CommandData data) {
-			if (message.Length == 0) { Help(p); return; }
-			base.Use(p, "default " + message, data);
-		}
+        public override void Use(Player p, string message, CommandData data) {
+            if (message.Length == 0) { Help(p); return; }
+            base.Use(p, "default " + message, data);
+        }
 
-		public override void Help(Player p) {
-			p.Message("&T/WriteChat [message]");
-			p.Message("&HWrites [message] with NA2 chat font. Supports color codes.");
-			p.Message("&HSee &T/WriteFont &Hfor other fonts.");
-		}
-	}
+        public override void Help(Player p) {
+            p.Message("&T/WriteChat [message]");
+            p.Message("&HWrites [message] with NA2 chat font. Supports color codes.");
+            p.Message("&HSee &T/WriteFont &Hfor other fonts.");
+        }
+    }
 
-	class FontWriteDrawOp : DrawOp {
-		public override string Name { get { return "FontWrite"; } }
-		public string Text, Path;
-		public byte Scale, Spacing;
+    class FontWriteDrawOp : DrawOp {
+        public override string Name { get { return "FontWrite"; } }
+        public string Text, Path;
+        public byte Scale, Spacing;
 
-		IPaletteMatcher selector = new RgbPaletteMatcher();
-		ImagePalette palette = ImagePalette.Find("Color");
+        IPaletteMatcher selector = new RgbPaletteMatcher();
+        ImagePalette palette = ImagePalette.Find("Color");
 
-		public override long BlocksAffected(Level lvl, Vec3S32[] marks) {
-			// TODO: Lazyyyyyyyy
-			return Text.Length * 64;
-		}
+        public override long BlocksAffected(Level lvl, Vec3S32[] marks) {
+            // TODO: Lazyyyyyyyy
+            return Text.Length * 64;
+        }
 
-		Vec3S32 dir, pos;
-		public override void Perform(Vec3S32[] marks, Brush brush, DrawOpOutput output) {
-			Vec3S32 p1 = marks[0], p2 = marks[1];
-			if (Math.Abs(p2.X - p1.X) > Math.Abs(p2.Z - p1.Z)) {
-				dir.X = p2.X > p1.X ? 1 : -1;
-			} else {
-				dir.Z = p2.Z > p1.Z ? 1 : -1;
-			}
+        Vec3S32 dir, pos;
+        public override void Perform(Vec3S32[] marks, Brush brush, DrawOpOutput output) {
+            Vec3S32 p1 = marks[0], p2 = marks[1];
+            if (Math.Abs(p2.X - p1.X) > Math.Abs(p2.Z - p1.Z)) {
+                dir.X = p2.X > p1.X ? 1 : -1;
+            } else {
+                dir.Z = p2.Z > p1.Z ? 1 : -1;
+            }
 
-			pos = p1;
-			selector.SetPalette(palette.Entries, palette.Entries);
-			byte[] data = File.ReadAllBytes(Path);
+            pos = p1;
+            selector.SetPalette(palette.Entries, palette.Entries);
+            byte[] data = File.ReadAllBytes(Path);
 
-			Bitmap2D img = ImageUtils.DecodeImage(data, Player);
+            Bitmap2D img = ImageUtils.DecodeImage(data, Player);
 
-			if (img.Width != 128 || img.Height != 128)
-				throw new InvalidOperationException("Font must be 128x128 image");
+            if (img.Width != 128 || img.Height != 128)
+                throw new InvalidOperationException("Font must be 128x128 image");
 
-			//img.LockBits(); unnessesaly ?
+            //img.LockBits(); unnessesaly ?
 
-			ColorDesc tint = Colors.List['f'];
+            ColorDesc tint = Colors.List['f'];
 
-			for (int i = 0; i < Text.Length; i++) {
-				char c = Text[i].UnicodeToCp437();
+            for (int i = 0; i < Text.Length; i++) {
+                char c = Text[i].UnicodeToCp437();
 
-				// tint text by colour code
-				if (c == '&' && i < Text.Length - 1) {
-					char n = Text[i + 1].UnicodeToCp437();
-					if (!Colors.List[n].Undefined) {
-						tint = Colors.List[n]; i++;
-						continue;
-					}
-				}
-				DrawLetter(Player, c, img, tint, output);
-			}
-		}
+                // tint text by colour code
+                if (c == '&' && i < Text.Length - 1) {
+                    char n = Text[i + 1].UnicodeToCp437();
+                    if (!Colors.List[n].Undefined) {
+                        tint = Colors.List[n]; i++;
+                        continue;
+                    }
+                }
+                DrawLetter(Player, c, img, tint, output);
+            }
+        }
 
-		static int GetTileWidth(Bitmap2D src, int x, int y) {
-			for (int xx = 7; xx >= 0; xx--) {
-				// Is there a pixel in this column
-				for (int yy = 0; yy < 8; yy++) {
-					if (src.Get(x + xx, y + yy).A > 20) return xx + 1;
-				}
-			}
-			return 0;
-		}
+        static int GetTileWidth(Bitmap2D src, int x, int y) {
+            for (int xx = 7; xx >= 0; xx--) {
+                // Is there a pixel in this column
+                for (int yy = 0; yy < 8; yy++) {
+                    if (src.Get(x + xx, y + yy).A > 20) return xx + 1;
+                }
+            }
+            return 0;
+        }
 
-		void DrawLetter(Player p, char c, Bitmap2D src, ColorDesc tint, DrawOpOutput output) {
-			int Y = (int)(c >> 4) * 8;
-			int X = (int)(c & 0x0F) * 8;
-			int width = GetTileWidth(src, X, Y);
+        void DrawLetter(Player p, char c, Bitmap2D src, ColorDesc tint, DrawOpOutput output) {
+            int Y = (int)(c >> 4) * 8;
+            int X = (int)(c & 0x0F) * 8;
+            int width = GetTileWidth(src, X, Y);
 
-			if (width == 0) {
-				if (c != ' ') p.Message("\"{0}\" is not currently supported, replacing with space.", c);
-				pos += dir * (2 * Scale);
-			} else {
-				for (int xx = 0; xx < width; xx++) {
-					for (int yy = 0; yy < 8; yy++) {
-						Pixel P = src.Get(X + xx, Y + (7 - yy));
-						if (P.A <= 127) continue;
+            if (width == 0) {
+                if (c != ' ') p.Message("\"{0}\" is not currently supported, replacing with space.", c);
+                pos += dir * (2 * Scale);
+            } else {
+                for (int xx = 0; xx < width; xx++) {
+                    for (int yy = 0; yy < 8; yy++) {
+                        Pixel P = src.Get(X + xx, Y + (7 - yy));
+                        if (P.A <= 127) continue;
 
-						BlockID b;
-						if (P.R == 128 && P.G == 128 && P.B == 128) {
-							b = Block.FromRaw(383); //lower white slab
-						} else if (P.R == 255 && P.G == 0 && P.B == 0) {
-							b = Block.FromRaw(384); //upper white slab
-						} else {
-							P.R = (byte)(P.R * tint.R / 255);
-							P.G = (byte)(P.G * tint.G / 255);
-							P.B = (byte)(P.B * tint.B / 255);
-							b = selector.BestMatch(ref P);
-						}
+                        BlockID b;
+                        if (P.R == 128 && P.G == 128 && P.B == 128) {
+                            b = Block.FromRaw(383); //lower white slab
+                        } else if (P.R == 255 && P.G == 0 && P.B == 0) {
+                            b = Block.FromRaw(384); //upper white slab
+                        } else {
+                            P.R = (byte)(P.R * tint.R / 255);
+                            P.G = (byte)(P.G * tint.G / 255);
+                            P.B = (byte)(P.B * tint.B / 255);
+                            b = selector.BestMatch(ref P);
+                        }
 
-						for (int ver = 0; ver < Scale; ver++)
-							for (int hor = 0; hor < Scale; hor++) {
-								int x = pos.X + dir.X * hor, y = pos.Y + yy * Scale + ver, z = pos.Z + dir.Z * hor;
-								output(Place((ushort)x, (ushort)y, (ushort)z, b));
-							}
-					}
-					pos += dir * Scale;
-				}
-			}
-			pos += dir * Spacing;
-		}
-	}
+                        for (int ver = 0; ver < Scale; ver++)
+                            for (int hor = 0; hor < Scale; hor++) {
+                                int x = pos.X + dir.X * hor, y = pos.Y + yy * Scale + ver, z = pos.Z + dir.Z * hor;
+                                output(Place((ushort)x, (ushort)y, (ushort)z, b));
+                            }
+                    }
+                    pos += dir * Scale;
+                }
+            }
+            pos += dir * Spacing;
+        }
+    }
 
 }
