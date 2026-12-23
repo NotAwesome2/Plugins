@@ -51,6 +51,7 @@ namespace MCGalaxy {
             AIDict["stare"] = DoStare;
             AIDict["wait"] = DoWait;
             AIDict["move"] = DoMove;
+            AIDict["movelook"] = DoMoveLook;
             AIDict["anim"] = DoAnim;
             AIDict["model"] = DoModel;
             AIDict["remove"] = CmdTempBot.Remove;
@@ -126,7 +127,7 @@ namespace MCGalaxy {
             t.botList.Clear();
         }
         static void HandleDisconnect(Player p, string reason) {
-            tinfoFor.Remove(p.name, out Tinfo _);
+            tinfoFor.TryRemove(p.name, out Tinfo _);
         }
         static void HandleSentMap(Player p, Level prevLevel, Level level) {
             DespawnAll(p);
@@ -150,7 +151,7 @@ namespace MCGalaxy {
                 Tinfo tinfo = tinfoFor[p.name];
                 if (tinfo.level != p.level) {
                     DespawnAll(p);
-                    tinfoFor.Remove(p.name, out Tinfo _);
+                    tinfoFor.TryRemove(p.name, out Tinfo _);
                     continue;
                 }
 
@@ -620,6 +621,100 @@ namespace MCGalaxy {
             }
         }
 
+        static void DoMoveLook(Player p, PlayerBot bot) {
+            string instruction;
+            string trailingInstructions;
+            ParseInstructions(bot.AIName, out instruction, out trailingInstructions);
+
+            Position goal = bot.Pos;
+            float speed = 14;
+
+            int yaw = 0, pitch = 0;
+            bool actuallyMove = true;
+            string[] bits = instruction.SplitSpaces(2);
+            if (bits.Length > 1) {
+                string argsJoined = bits[1];
+                //argsJoined can be "x y z yaw pitch" or "x y z yaw pitch speed".
+                goal = FloatPosArgsToPosition(p, bot.Pos, argsJoined);
+                string[] args = argsJoined.Split(' ');
+
+                if (args.Length >= 5) {
+                    if (!(
+                        Int32.TryParse(args[3], out yaw) &&
+                        Int32.TryParse(args[4], out pitch)
+                       )) {
+                        p.Message("%cCould not parse yaw or pitch to look at.");
+                        actuallyMove = false;
+                    }
+                } else {
+                    p.Message("%cNot enough arguments provided for movelook.");
+                    actuallyMove = false;
+                }
+                
+                if (args.Length >= 6) {
+                    if (!float.TryParse(args[5], out speed)) {
+                        p.Message("%cCould not parse speed to move with.");
+                        actuallyMove = false;
+                    }
+                }
+            } else {
+                p.Message("%cNo arguments were provided for movelook.");
+                actuallyMove = false;
+            }
+
+            DestInfo destInfo = new DestInfo();
+            if (actuallyMove) {
+                MoveLookTowardPos(p, bot, yaw, pitch, goal, speed, out destInfo);
+            } else {
+                bot.AIName = trailingInstructions;
+            }
+
+            if (destInfo.reachedDest) {
+                bot.AIName = trailingInstructions;
+                //p.Message("Removed! bot.AIName is {0} now.", bot.AIName);
+            }
+        }
+
+        /*
+        static void DoTP(Player p, PlayerBot bot) {
+            string instruction;
+            string trailingInstructions;
+            ParseInstructions(bot.AIName, out instruction, out trailingInstructions);
+
+            float x = 0, y = 0, z = 0;
+            int yaw = 0, pitch = 0;
+            bool actuallySummon = true;
+            string[] bits = instruction.SplitSpaces(2);
+            if (bits.Length > 1) {
+                string[] args = bits[1].Split(' ');
+                if (args.Length >= 5) {
+                    if (!(
+                        float.TryParse(args[0], out x) &&
+                        float.TryParse(args[1], out y) &&
+                        float.TryParse(args[2], out z) &&
+                        Int32.TryParse(args[3], out yaw) &&
+                        Int32.TryParse(args[4], out pitch)
+                       )) {
+                        actuallySummon = false;
+                        p.Message("%cCould not parse one or more arguments of summon.");
+                    }
+
+                } else {
+                    actuallySummon = false;
+                    p.Message("%cNot enough arguments provided for summon.");
+                }
+
+
+            } else {
+                actuallySummon = false;
+                p.Message("%cNo arguments were provided for summon.");
+            }
+
+            bot.AIName = trailingInstructions;
+            if (actuallySummon) { CmdTempBot.TPBot(p, bot, x, y, z, yaw, pitch); }
+        }
+        */
+
         public static Position FloatPosArgsToPosition(Player p, Position fallback, string coordsJoined) {
             string[] coords = coordsJoined.Split(' ');
             if (coords.Length < 3) { p.Message("%cCould not parse coordinates to move to."); return fallback; }
@@ -647,6 +742,22 @@ namespace MCGalaxy {
             DirUtils.GetYawPitch(dir, out rot.RotY, out rot.HeadX);
             bot.Rot = rot;
             // --
+
+            //p.Send(Packet.Teleport(bot.id, bot.Pos, bot.Rot, p.Supports(CpeExt.ExtEntityPositions)));
+            SendTeleport(p, bot, bot.Pos, bot.Rot);
+        }
+
+        public static void MoveLookTowardPos(Player p, PlayerBot bot, int yaw, int pitch, Position there, float speed, out DestInfo destInfo) {
+            destInfo = new DestInfo();
+            Position newPos = GetPositionAdvancingToward(bot.Pos, there, speed, out destInfo);
+
+            byte byteYaw = Orientation.DegreesToPacked(yaw);
+            byte bytePitch = Orientation.DegreesToPacked(pitch);
+            bot.SetYawPitch(byteYaw, bytePitch);
+
+            System.Console.WriteLine("Yaw: " + yaw + " Pitch: " + pitch);
+
+            bot.Pos = newPos;
 
             //p.Send(Packet.Teleport(bot.id, bot.Pos, bot.Rot, p.Supports(CpeExt.ExtEntityPositions)));
             SendTeleport(p, bot, bot.Pos, bot.Rot);
@@ -877,7 +988,6 @@ namespace MCGalaxy {
                 }
 
                 PlayerBot bot = new PlayerBot(botName, p.level);
-                bot.untracked = true;
                 bot.autoBroadcastPosition = false;
                 bot.DisplayName = botNick;
                 //+16 so that it's centered on the block instead of min corner
@@ -1199,6 +1309,9 @@ namespace MCGalaxy {
                     p.Message("%Twait [time]");
                     p.Message("%H Waits for [time in tenths of a second]");
                     p.Message("%Tmove [X Y Z] <speed>");
+                    p.Message("%H <speed> is optional, default is 14.");
+                    p.Message("%Tmovelook [X Y Z] [yaw pitch] <speed>");
+                    p.Message("%H move but also set camera to the yaw and pitch.");
                     p.Message("%H <speed> is optional, default is 14.");
                     p.Message("%Tanim [anim data]");
                     p.Message("%H Get anim data from toggling &b/tbot record");
