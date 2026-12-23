@@ -675,46 +675,6 @@ namespace MCGalaxy {
             }
         }
 
-        /*
-        static void DoTP(Player p, PlayerBot bot) {
-            string instruction;
-            string trailingInstructions;
-            ParseInstructions(bot.AIName, out instruction, out trailingInstructions);
-
-            float x = 0, y = 0, z = 0;
-            int yaw = 0, pitch = 0;
-            bool actuallySummon = true;
-            string[] bits = instruction.SplitSpaces(2);
-            if (bits.Length > 1) {
-                string[] args = bits[1].Split(' ');
-                if (args.Length >= 5) {
-                    if (!(
-                        float.TryParse(args[0], out x) &&
-                        float.TryParse(args[1], out y) &&
-                        float.TryParse(args[2], out z) &&
-                        Int32.TryParse(args[3], out yaw) &&
-                        Int32.TryParse(args[4], out pitch)
-                       )) {
-                        actuallySummon = false;
-                        p.Message("%cCould not parse one or more arguments of summon.");
-                    }
-
-                } else {
-                    actuallySummon = false;
-                    p.Message("%cNot enough arguments provided for summon.");
-                }
-
-
-            } else {
-                actuallySummon = false;
-                p.Message("%cNo arguments were provided for summon.");
-            }
-
-            bot.AIName = trailingInstructions;
-            if (actuallySummon) { CmdTempBot.TPBot(p, bot, x, y, z, yaw, pitch); }
-        }
-        */
-
         public static Position FloatPosArgsToPosition(Player p, Position fallback, string coordsJoined) {
             string[] coords = coordsJoined.Split(' ');
             if (coords.Length < 3) { p.Message("%cCould not parse coordinates to move to."); return fallback; }
@@ -754,8 +714,6 @@ namespace MCGalaxy {
             byte byteYaw = Orientation.DegreesToPacked(yaw);
             byte bytePitch = Orientation.DegreesToPacked(pitch);
             bot.SetYawPitch(byteYaw, bytePitch);
-
-            System.Console.WriteLine("Yaw: " + yaw + " Pitch: " + pitch);
 
             bot.Pos = newPos;
 
